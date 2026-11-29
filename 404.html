@@ -16,6 +16,9 @@
     --text: #c8e0f0;
     --glow-cyan: 0 0 20px rgba(0,245,255,0.5), 0 0 60px rgba(0,245,255,0.2);
     --glow-red: 0 0 20px rgba(255,34,68,0.6), 0 0 60px rgba(255,34,68,0.2);
+    /* Font stacks with fallbacks in case Google Fonts fails to load */
+    --font-display: 'Orbitron', 'Segoe UI', 'Arial Black', sans-serif;
+    --font-mono: 'Share Tech Mono', 'Courier New', Consolas, monospace;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -23,7 +26,7 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono);
     min-height: 100vh;
     display: flex;
     align-items: center;
@@ -74,7 +77,7 @@
   }
 
   .error-code {
-    font-family: 'Orbitron', monospace;
+    font-family: var(--font-display);
     font-size: clamp(7rem, 20vw, 13rem);
     font-weight: 900;
     color: var(--red);
@@ -123,7 +126,7 @@
   }
 
   .order-line {
-    font-family: 'Orbitron', monospace;
+    font-family: var(--font-display);
     font-size: clamp(0.85rem, 2.2vw, 1.15rem);
     font-weight: 700;
     color: var(--cyan);
@@ -154,11 +157,13 @@
     letter-spacing: 0.18em;
     line-height: 2;
     margin-bottom: 2.5rem;
+    white-space: pre-line;      /* lets messages use \n for line breaks */
+    min-height: 2em;
     animation: fadeIn 0.8s ease 0.6s both;
   }
 
   .back-btn {
-    font-family: 'Orbitron', monospace;
+    font-family: var(--font-display);
     font-size: 0.78rem; font-weight: 700;
     letter-spacing: 0.15em;
     padding: 0.9rem 2rem;
@@ -197,25 +202,131 @@
     from { opacity:0; transform:translateY(14px); }
     to   { opacity:1; transform:translateY(0); }
   }
+
+  /* ===== RANDOM EVENTS ===== */
+
+  /* Text swap re-trigger (same look as fadeIn, different name so it can restart) */
+  @keyframes textIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  .pop { animation: textIn 0.7s ease both !important; }
+
+  /* Media slot: holds the D20 landing spot or the Evangelion image */
+  .media {
+    height: 0;
+    display: flex; align-items: center; justify-content: center;
+    overflow: visible;
+  }
+  .media.open { height: clamp(110px, 18vh, 170px); margin-bottom: 1rem; }
+  .media.tall { height: clamp(150px, 27vh, 260px); }
+  .media img {
+    max-width: 100%; max-height: 100%;
+    width: auto; height: auto; object-fit: contain;  /* never distorted */
+    opacity: 0; transition: opacity 2.2s ease;
+    -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 45%, #000 52%, transparent 100%);
+            mask-image: radial-gradient(ellipse 68% 72% at 50% 45%, #000 52%, transparent 100%);
+  }
+  .media img.show { opacity: 0.95; }
+
+  #dice {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    pointer-events: none; z-index: 20;
+  }
+
+  /* D20 critical failure */
+  .fail .order-line { color: var(--red); text-shadow: var(--glow-red); }
+
+  /* Lottery: gold replaces red glitch */
+  body.gold {
+    --red: #ffc83d;
+    --glow-red: 0 0 22px rgba(255,200,61,0.85), 0 0 70px rgba(255,170,0,0.45);
+    --glow-cyan: 0 0 20px rgba(255,200,61,0.6), 0 0 60px rgba(255,170,0,0.25);
+  }
+  .gold .error-code { animation: goldPulse 2.4s ease-in-out infinite; }
+  .gold .error-code::before, .gold .error-code::after { animation: none; color: #fff3b0; opacity: 0.35; }
+  .gold .order-line { color: #ffd966; }
+  @keyframes goldPulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
+
+  /* Bonzi-style corner buddy (intentionally looks like an old desktop helper) */
+  .bonzi {
+    position: fixed; right: clamp(8px, 2vw, 28px); bottom: 0; z-index: 25;
+    display: flex; flex-direction: column; align-items: flex-end;
+    pointer-events: none; opacity: 0; transition: opacity 0.6s ease;
+  }
+  .bonzi.show { opacity: 1; }
+  .bonzi img { width: clamp(90px, 15vw, 170px); height: auto; animation: bonziBob 3s ease-in-out infinite; }
+  .bonzi .bubble {
+    position: relative; margin-bottom: 12px; max-width: min(220px, 60vw);
+    background: #fffbe0; color: #222; border: 1px solid #333; border-radius: 8px;
+    padding: 0.6rem 0.8rem; font: 13px/1.35 'Segoe UI', Tahoma, Arial, sans-serif;
+  }
+  .bonzi .bubble::after {
+    content: ''; position: absolute; bottom: -10px; right: 34px;
+    border: 10px solid transparent; border-top-color: #333; border-bottom: 0;
+  }
+  @keyframes bonziBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+  /* Cerveza Cristal event: black cut + hand sliding in */
+  .cut {
+    position: fixed; inset: 0; background: #000; z-index: 40;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+  }
+  .cut.on { opacity: 1; transition-duration: 0.12s; }
+  .hand { height: 100%; transform: translateX(110vw); transition: transform 1.3s cubic-bezier(0.16, 0.84, 0.3, 1); }
+  .hand.in { transform: translateX(0); }
+  .hand svg { height: 100%; width: auto; overflow: visible; animation: bottleFloat 3s ease-in-out 1.4s infinite; }
+  @keyframes bottleFloat { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-5px) rotate(-1.5deg); } }
+
+  /* Gif variant: no edge fade */
+  .media img.plain { -webkit-mask-image: none; mask-image: none; }
+
+  /* Shiny: violet/pink palette + twinkling sparkles */
+  body.shiny {
+    --red: #d96bff;
+    --glow-red: 0 0 22px rgba(217,107,255,0.85), 0 0 70px rgba(255,120,220,0.4);
+    --glow-cyan: 0 0 20px rgba(255,170,240,0.6), 0 0 60px rgba(217,107,255,0.25);
+  }
+  .shiny .order-line { color: #ffb3f0; }
+  .sparkles { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .sparkles i {
+    position: absolute; font-style: normal; color: #ffe6fb;
+    text-shadow: 0 0 8px #d96bff, 0 0 18px #ff78dc;
+    animation: twinkle ease-in-out infinite;
+  }
+  @keyframes twinkle { 0%,100% { opacity: 0; transform: scale(0.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+  .confetti i {
+    position: absolute; top: -20px; width: 8px; height: 14px;
+    animation: confettiFall linear forwards;
+  }
+  @keyframes confettiFall {
+    to { transform: translate3d(var(--dx), 110vh, 0) rotate(var(--rot)); }
+  }
+
+  /* Accessibility: respect reduced-motion settings */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .particle { display: none; }
+  }
 </style>
 </head>
 <body>
 
 <div class="particles" id="particles"></div>
+<canvas id="dice" aria-hidden="true"></canvas>
 
 <!-- CENTER CONTENT -->
 <div class="container">
   <div class="error-code">404</div>
-  <div class="order-line">EXECUTE ORDER 404</div>
+  <div class="order-line" id="headline">EXECUTE ORDER 404</div>
+  <div class="media" id="media"></div>
   <div class="divider"><span>// page not found //</span></div>
-  <p class="subtitle">
-    OR WAS IT 66? ANYWAY...<br>
-    THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.
-  </p>
+  <p class="subtitle" id="subtitle">OR WAS IT 66? ANYWAY...
+THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
   <a href="/" class="back-btn">⟵ &nbsp; Return to Base</a>
 </div>
 
 <script>
+  /* ---------- Floating particles (original) ---------- */
   const pc = document.getElementById('particles');
   for (let i = 0; i < 25; i++) {
     const p = document.createElement('div');
@@ -227,6 +338,469 @@
     if (Math.random() > 0.92) p.style.background = '#ff2244';
     pc.appendChild(p);
   }
+</script>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =====================  CONFIG  ===================== */
+  const CONFIG = {
+    lotteryOdds: 1 / 300000000,   // ~1 in 300 million per page load
+    shinyOdds:   1 / 4096,        // same as a shiny Pokémon (Gen 6+), rolled only if the lottery misses
+    cristalChance: 1 / 200,       // ~0.5% of loads: roughly half as likely as any single normal outcome
+    // ---- GitHub Pages setup ----
+    // basePath: leave '' if this site lives at the root of its domain
+    //   (username.github.io repo, or a custom domain).
+    //   For a project site (username.github.io/repo-name/) set it to '/repo-name'.
+    basePath:    '',
+    // Images live in the "404 pics" folder next to 404.html. Each is optional:
+    // if a file is missing, that joke just shows without its picture.
+    picsFolder:  '404%20pics',
+    evaImage:    'sinj.jpeg',                        // Evangelion event
+    rickGif:     'rick.gif',                         // "Never Gonna Give You Up"
+    bonziImage:  ['bonzi.png', 'bonzi.gif']          // "Bonzi Says..." (first one found is used)
+  };
+  // Every message, the D20, and the Evangelion event are equally likely.
+  // Cristal, shiny and lottery are separate rarer rolls (see the odds above).
+
+  /* Builds an image URL. On file:// (local testing) it stays relative; on a real site it is absolute,
+     so it still works when this page is shown at any broken URL like /foo/bar. */
+  const isLocal = location.protocol === 'file:';
+  const asset = name => (isLocal ? '' : CONFIG.basePath + '/') + CONFIG.picsFolder + '/' + name;
+
+  // Make the Return to Base button and favicon respect basePath on a live site
+  if (!isLocal) {
+    const home = document.querySelector('.back-btn');
+    if (home) home.href = CONFIG.basePath + '/';
+    const icon = document.querySelector('link[rel="icon"]');
+    if (icon) icon.href = CONFIG.basePath + '/favicon.png';
+  }
+
+  const MESSAGES = [
+    ['EXECUTE ORDER 404', 'OR WAS IT 66? ANYWAY...\nTHIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.'], // original, always in the pool
+    ['LOG ENTRY #404', 'Evidence suggests this page never existed.'],
+    ['¯\\_(ツ)_/¯', "We'll fix it in post."],
+    ['ALL YOUR BASE', 'ARE BELONG TO US.'],
+    ['ERROR 404', "IT'S A FEATURE."],
+    ['THE CAKE IS A LIE', 'SO IS THIS WEBPAGE.'],
+    ['DO A BARREL ROLL', 'MAYBE THE PAGE WILL APPEAR.'],
+    ['PRESS F TO PAY RESPECTS', 'THE PAGE WILL BE MISSED.'],
+    ['MUCH ERROR', 'VERY MISSING.'],
+    ['I HAVE NO IDEA', "WHAT I'M DOING EITHER."],
+    ['THIS IS FINE', 'EVERYTHING IS FINE.'],
+    ['MISSION FAILED', "We'll get them next time."],
+    ['WORKS ON MY MACHINE', 'Have you tried using my machine?'],
+    ['TODO: FIX THIS', 'Added to the list. The list is getting concerning.'],
+    ['UNDEFINED', 'This page disagrees.'],
+    ['WOULD YOU KINDLY', 'Find another page?'],
+    ['YOU DIED', 'Try again?'],
+    ["IT'S DANGEROUS TO GO ALONE", 'TAKE THIS. (There is nothing here.)'],
+    ['CRITICAL HIT', 'Unfortunately, not on the page.'],
+    ['ACHIEVEMENT UNLOCKED', 'You found a bug.'],
+    ['HAVE YOU TRIED RESTARTING?', "We have. It didn't help."],
+    ['OUT OF MEMORY', 'Much like my patience.'],
+    ['NEW RECORD!', 'Fastest time finding absolutely nothing.'],
+    ['PLOT ARMOR', "Unfortunately, this page doesn't have any."],
+    ['MISSION ACCOMPLISHED', 'Wrong mission, though.'],
+    ["THAT'S UNFORTUNATE", "Anyway, how's your day going?"],
+
+    // ---- Batch 2 (third item = optional special behaviour) ----
+    ['PAGE NOT FOUND', 'Have you checked under the couch?'],
+    ['ACCESS DENIED', 'And here I thought we were friends.'],
+    ['CONNECTION LOST', 'We had a good thing going.'],
+    ['ARE WE THERE YET?', 'No.'],
+    ['THE INTERNET IS A SERIES OF TUBES', 'And this one appears to be disconnected.'],
+    ['MID-LIFE CRISIS', 'This page is having the equivalent of a midlife crisis.'],
+    ['HAPPY LITTLE ACCIDENTS', 'There are no such things as mistakes, just happy little accidents.'],
+    ['HAVE YOU BEEN TO THE PAGE DISTRICT YET?', "What am I saying? Of course you haven't."],
+    ["IT'S NOT YOU", "It's definitely the website."],
+    ['THE PAGE IS IN ANOTHER CASTLE', 'You know how this goes.'],
+    ['YOU HAVE SUMMONED NOTHING', 'Your ritual was unsuccessful.'],
+    ['WHAT IS THE AIRSPEED VELOCITY OF AN UNLADEN SWALLOW?', "We don't know. The page isn't here either."],
+    ["I'M SORRY, DAVE", "I'm afraid I can't find that page."],
+    ["YOU WOULDN'T DOWNLOAD A CAR", 'But apparently, you would download a broken link.'],
+    ['I AM THE ONE WHO KNOCKS', 'And apparently, nobody is home.'],
+    ['LOADING', 'Estimated completion: eventually.', 'loading'],   // animated dots
+    ['THE Y2K BUG', 'We survived that just to end up here.'],
+    ['THE FRIDGE LIGHT', 'Much like this website, nobody knows if it works when closed.'],
+    ["I'M HERE TO KICK ASS AND CHEW BUBBLEGUM", 'Unfortunately, this website has neither.'],
+    ['BIGGUS... DICKUS', 'We shall say no more.'],
+    ['BE KIND, REWIND', 'Much like Blockbuster, this page is gone.'],
+    ['NI!', 'We require a shrubbery.'],
+    ['DID YOU KNOW YOU HAVE RIGHTS?', 'The Constitution says you do. Unfortunately, it says nothing about this webpage.'],
+    ['MIKE HAS A PLAN', "He says it's better if you don't ask questions."],
+    ["SLIPPIN' JIMMY", 'He slipped. The page disappeared.'],
+    ['WELCOME TO JURASSIC PARK', "We've spared no expense. Except on the webpage."],
+    ['THE RENT IS TOO DAMN HIGH', 'So we had to evict the webpage.'],
+    ["YOU'VE ACTIVATED MY TRAP CARD", 'Unfortunately, it only summons a 404.'],
+    ['I PLAY POT OF GREED', 'IT ALLOWS ME TO DRAW 3 CARDS.'],
+    ["I'M AFRAID THERE'S NO HAPPY ENDING", "Not for this page, anyway. This is book one."],
+    ['I CAN SHOW YOU THE WORLD', "But I can't show you this webpage."],
+    ['NEVER GONNA GIVE YOU UP', 'Never gonna show you this page.', 'rick'],  // adds a gif
+    ['HAKUNA MATATA', 'It means no worries. The server disagrees.'],
+    ['A WILD WEBPAGE APPEARED', 'It immediately fled.'],
+    ['THE MEETING COULD HAVE BEEN AN EMAIL', 'This 404 could have been a working page.'],
+    ["IN CASE I DON'T SEE YOU", "Good afternoon, good evening, and goodbye to the webpage you're looking for."],
+    ["YOU'RE ENTERING A DIMENSION", "Where webpages don't exist."],
+    ['↑ ↑ ↓ ↓ ← → ← → B A', 'Still no webpage.'],
+    ["THAT'LL DO, PIG", "That'll do. The webpage won't."],
+    ['I HAVE A PARTICULAR SET OF SKILLS', "Finding this page isn't one of them."],
+    ['HOW DO I FIND THIS WEBSITE?', "THAT'S THE NEAT PART. You don't."],
+    ['CANON EVENT', 'This page was supposed to be one.'],
+    ['DO YOU FEEL LUCKY?', "You shouldn't."],
+    ['THE SITUATION IS UNDER CONTROL', 'This statement has not been independently verified.'],
+    ["D'OH!", "Well, that didn't go as planned."],
+    ['I AM SO SMART! S-M-R-T!', "Smart enough to know this page isn't here."],
+    ['AURORA BOREALIS?', 'At this time of year, at this time of day, in this part of the internet, localized entirely within this 404 page?'],
+    ["WON'T SOMEBODY PLEASE THINK OF THE CHILDREN?", 'Or at least think of fixing this webpage?'],
+    ["MY CAT'S BREATH SMELLS LIKE CAT FOOD", 'This webpage smells like a missing file.'],
+    ["I'M IN DANGER", "So is the website's reputation."],
+    ['ME FAIL ENGLISH? THAT\'S UNPOSSIBLE!', "Me find webpage? That's unpossible!"],
+    ["IT'S A BEAUTIFUL DAY OUTSIDE", 'Birds are singing, flowers are blooming, and this page is still missing.'],
+    ['ROSES ARE RED', 'Violets are blue,\nThis page is missing,\nAnd so are you.'],
+    ['TELL THE WEBMASTER THAT I BROKE THE LINK.', 'I WANT HIM TO KNOW IT WAS ME.'],
+    ['I KNOW A GUY', 'He says he can fix this. He also sells suspiciously cheap RAM.'],
+    ["THEY SAID IT COULDN'T BE DONE", 'They were right.'],
+    ['I HAVE A DREAM', 'That one day, every hyperlink will lead somewhere.'],
+
+    // ---- Batch 3 ----
+    ['HOT SINGLES IN YOUR AREA', "This site actually shows them. Too bad you can't access it."],
+    ["CONGRATULATIONS! YOU'RE OUR 1,000,000TH VISITOR!", 'Unfortunately, there is no prize.'],
+    ['MAKE $5,000 A DAY FROM HOME', 'Step one: find this webpage.'],
+    ["WE'VE BEEN TRYING TO REACH YOU ABOUT YOUR CAR'S EXTENDED WARRANTY", 'Unfortunately, your warranty has expired. So has this webpage.'],
+    ['BONZI SAYS...', "It looks like you're trying to find a webpage. Unfortunately, I can't help you with that.", 'bonzi'],  // adds a corner buddy
+
+    // ---- Batch 4 ----
+    ["THAT'S MY PAGE!", "I DON'T KNOW YOU!"],
+    ['WHAT ARE YOU DOING IN MY SWAMP?', "Looking for a webpage? There's your first mistake."],
+    ['OGRES ARE LIKE ONIONS', "They have layers. This webpage doesn't."],
+    ['SOME OF YOU MAY NEVER FIND THIS PAGE', "But that's a sacrifice I'm willing to make."],
+    ['NOT THE GUMDROP BUTTONS!', 'Those were supposed to be holding this webpage together.'],
+    ['LOCAL MAN DISCOVERS NOTHING', 'More at 11.'],
+    ['I TELL YOU HWHAT', "This page ain't right."],
+    ['POCKET SAND!', 'A distraction from the missing webpage.'],
+    ['GOT DANG IT, BOBBY!', 'You broke the internet again.'],
+    ["I'LL NEVER LET GO", 'The page, however, has already drifted away.']
+  ];
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const head = document.getElementById('headline');
+  const sub  = document.getElementById('subtitle');
+  const media = document.getElementById('media');
+
+  function pop(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  function setMsg(h, s, animate) {
+    head.textContent = h; sub.textContent = s;
+    if (animate) { pop(head); pop(sub); }
+  }
+
+  /* ===== Normal messages (no immediate repeats) ===== */
+  // Outcomes 0..26 = messages, 27 = D20, 28 = Evangelion (all equally likely)
+  const D20_OUTCOME = MESSAGES.length, EVA_OUTCOME = MESSAGES.length + 1;
+  function pickOutcome() {
+    const total = MESSAGES.length + 2;
+    let last = -1;
+    try { const v = localStorage.getItem('e404-last'); if (v !== null) last = +v; } catch (e) {}
+    let o;
+    do { o = Math.floor(Math.random() * total); } while (o === last);
+    try { localStorage.setItem('e404-last', o); } catch (e) {}
+    return o;
+  }
+  function runNormal(i) {
+    if (typeof i !== 'number') i = Math.floor(Math.random() * MESSAGES.length);
+    const [h, s, special] = MESSAGES[i];
+    setMsg(h, s);
+    if (special === 'loading') loadingDots();
+    if (special === 'rick') showGif(asset(CONFIG.rickGif), 'Rick Astley dancing');
+    if (special === 'bonzi') showBonzi();
+  }
+
+  /* Desktop-buddy style helper in the bottom-right corner; skipped if the image is missing */
+  function showBonzi(n = 0) {
+    const paths = [].concat(CONFIG.bonziImage);
+    if (n >= paths.length) return;               // none found → text only
+    const img = new Image();
+    img.alt = 'Bonzi Buddy';
+    img.onerror = () => showBonzi(n + 1);
+    img.onload = () => {
+      const wrap = document.createElement('div');
+      wrap.className = 'bonzi';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = 'Hi there! Looking for something?';
+      wrap.append(bubble, img);
+      document.body.appendChild(wrap);
+      requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add('show')));
+    };
+    img.src = asset(paths[n]);
+  }
+
+  /* "LOADING" with dots cycling  .  ..  ...  .  ..  ... */
+  function loadingDots() {
+    head.textContent = 'LOADING';
+    const d = document.createElement('span');
+    d.style.cssText = 'display:inline-block;width:3.6ch;text-align:left';
+    head.appendChild(d);
+    if (reduce) { d.textContent = '...'; return; }
+    let n = 0;
+    const tick = () => { n = (n % 3) + 1; d.textContent = '.'.repeat(n); };
+    tick();
+    setInterval(tick, 450);
+  }
+
+  /* Optional gif under the headline; silently skipped if the file is missing */
+  function showGif(src, alt) {
+    const img = new Image();
+    img.alt = alt;
+    img.className = 'plain';
+    img.onload = () => {
+      media.classList.add('open', 'tall');
+      media.appendChild(img);
+      requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('show')));
+    };
+    img.src = src;
+  }
+
+  /* ===== Cerveza Cristal: normal 404 -> cut to black -> hand presents a bottle ===== */
+  const HAND_SVG = '<svg viewBox="30 0 160 160" aria-hidden="true">' +
+    '<rect x="205" y="62" width="2400" height="42" fill="#0b7a8a"/>' +                      /* sleeve (runs off-screen) */
+    '<rect x="165" y="70" width="60" height="26" rx="6" fill="#e0ae88"/>' +                  /* forearm */
+    '<path d="M102 22 L118 22 L118 58 C118 68 135 72 135 88 L135 148 Q135 152 131 152 L89 152 Q85 152 85 148 L85 88 C85 72 102 68 102 58 Z" fill="#c8861c" stroke="#6b4310" stroke-width="2"/>' + /* bottle */
+    '<rect x="99" y="12" width="22" height="10" rx="2" fill="#d9b24a"/>' +                   /* cap */
+    '<rect x="85" y="108" width="50" height="30" fill="#f4e7b8"/>' +                         /* label */
+    '<text x="110" y="127" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="800" fill="#0b5d2a">CRISTAL</text>' +
+    '<path d="M91 92 L91 145" stroke="#ffe9a8" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>' + /* glass highlight */
+    '<rect x="135" y="64" width="42" height="38" rx="12" fill="#e8b894"/>' +                 /* palm */
+    '<g fill="#e8b894" stroke="#b98660" stroke-width="1">' +                                 /* fingers wrapped around the bottle */
+      '<rect x="88" y="66" width="60" height="8" rx="4"/><rect x="88" y="74" width="60" height="8" rx="4"/>' +
+      '<rect x="88" y="82" width="60" height="8" rx="4"/><rect x="88" y="90" width="60" height="8" rx="4"/>' +
+      '<ellipse cx="112" cy="61" rx="15" ry="6" transform="rotate(-20 112 61)"/>' +           /* thumb */
+    '</g></svg>';
+
+  function runCristal() {
+    const hand = document.createElement('div');
+    hand.className = 'hand';
+    hand.innerHTML = HAND_SVG;
+    const finish = () => {
+      media.classList.add('open', 'tall');
+      media.appendChild(hand);
+      setMsg('THE FORCE IS WITH YOU', '🎵 Cerveza Cristal! 🎵', !reduce);
+    };
+    if (reduce) { hand.classList.add('in'); finish(); return; }
+
+    setMsg('ERROR 404', '');                                  // normal 404 first
+    const cut = document.createElement('div');
+    cut.className = 'cut';
+    document.body.appendChild(cut);
+
+    setTimeout(() => cut.classList.add('on'), 1400);          // cut to black
+    setTimeout(() => {
+      setMsg('', '');                                         // swap content while the screen is black
+      media.classList.add('open', 'tall');
+      media.appendChild(hand);
+      cut.classList.remove('on');                             // back from black
+      void hand.offsetWidth;
+      setTimeout(() => hand.classList.add('in'), 120);        // hand enters from the side
+      setTimeout(() => setMsg('THE FORCE IS WITH YOU', '🎵 Cerveza Cristal! 🎵', true), 1500);
+      setTimeout(() => cut.remove(), 800);
+    }, 2000);
+  }
+
+  /* ===== Shiny (1 in 4096, only rolled if the lottery missed) ===== */
+  function runShiny() {
+    document.body.classList.add('shiny');
+    document.title = '✦ Shiny 404';
+    setMsg('✦ SHINY 404 ✦',
+      "You found a shiny 404 page. It's the exact same page in a different color, and no, you can't trade it for anything.");
+    if (reduce) return;
+    const box = document.createElement('div');
+    box.className = 'sparkles';
+    for (let i = 0; i < 36; i++) {
+      const s = document.createElement('i');
+      s.textContent = '✦';
+      s.style.left = Math.random() * 100 + 'vw';
+      s.style.top = Math.random() * 100 + 'vh';
+      s.style.fontSize = (10 + Math.random() * 20) + 'px';
+      s.style.animationDuration = (1.4 + Math.random() * 2) + 's';
+      s.style.animationDelay = (Math.random() * 3) + 's';
+      box.appendChild(s);
+    }
+    document.body.appendChild(box);
+  }
+
+  /* ===== Lottery ===== */
+  function runLottery() {
+    document.body.classList.add('gold');
+    document.title = '🎉 404 — CONGRATULATIONS!';
+    setMsg('CONGRATULATIONS!',
+      'The odds of getting this page are about the same as winning the lottery. You should have bought a ticket instead of wasting that luck on this 404 page.');
+    if (reduce) return;
+    const box = document.createElement('div');
+    box.className = 'confetti';
+    const colors = ['#ffc83d', '#fff3b0', '#ffffff', '#00f5ff', '#00ff88', '#ffaa00'];
+    for (let i = 0; i < 140; i++) {
+      const c = document.createElement('i');
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[i % colors.length];
+      c.style.setProperty('--dx', (Math.random() * 200 - 100) + 'px');
+      c.style.setProperty('--rot', (360 + Math.random() * 720) + 'deg');
+      c.style.animationDuration = (3 + Math.random() * 3) + 's';
+      c.style.animationDelay = (Math.random() * 2.5) + 's';
+      box.appendChild(c);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 10000);
+  }
+
+  /* ===== Evangelion ===== */
+  function runEva() {
+    setMsg('ERROR 404', '');
+    const img = new Image();
+    img.alt = 'Shinji Ikari sitting in the chair';
+    img.onload = () => {
+      media.classList.add('open', 'tall');
+      media.appendChild(img);
+      requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('show')));
+      setTimeout(() => { sub.textContent = 'GET IN THE ROBOT, SHINJI.'; pop(sub); }, reduce ? 0 : 2200);
+    };
+    img.onerror = () => runNormal();   // image missing → fall back to a normal message
+    img.src = asset(CONFIG.evaImage);
+  }
+
+  /* ===== D20 (hand-rolled 3D icosahedron on canvas — no libraries) ===== */
+  function runD20() {
+    const canvas = document.getElementById('dice');
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const phi = (1 + Math.sqrt(5)) / 2;
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const norm = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0]/l, v[1]/l, v[2]/l]; };
+
+    const V = [[-1,phi,0],[1,phi,0],[-1,-phi,0],[1,-phi,0],[0,-1,phi],[0,1,phi],
+               [0,-1,-phi],[0,1,-phi],[phi,0,-1],[phi,0,1],[-phi,0,-1],[-phi,0,1]].map(norm);
+    const F = [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],
+               [3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+    // Face normal = direction of the face centroid (all vertices lie on a sphere)
+    const N = F.map(f => norm([0,1,2].map(k => V[f[0]][k] + V[f[1]][k] + V[f[2]][k])));
+    // Face 0 carries the "1"
+    const label = F.map((_, i) => i + 1);
+
+    // Final orientation: face 0 points at the viewer, one vertex pointing up
+    const n0 = N[0];
+    const v0 = V[F[0][0]], d = dot(v0, n0);
+    const up = norm([v0[0]-d*n0[0], v0[1]-d*n0[1], v0[2]-d*n0[2]]);
+    const Rf = [cross(up, n0), up, n0];
+    const applyRf = p => [dot(Rf[0], p), dot(Rf[1], p), dot(Rf[2], p)];
+
+    function rot(p, a, ang) { // Rodrigues rotation
+      const c = Math.cos(ang), s = Math.sin(ang), k = dot(a, p) * (1 - c), x = cross(a, p);
+      return [p[0]*c + x[0]*s + a[0]*k, p[1]*c + x[1]*s + a[1]*k, p[2]*c + x[2]*s + a[2]*k];
+    }
+
+    const L = norm([-0.4, 0.6, 0.7]);
+    let landed = false;
+
+    function size() {
+      canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function draw(k) {
+      const r = document.getElementById('media').getBoundingClientRect();
+      const R = Math.max(30, r.height * 0.46);
+      const tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+      const e = 1 - Math.pow(1 - k, 3);                   // ease-out
+      const cx = (-R * 2) + (tx + R * 2) * e;             // rolls in from the left
+      const hop = Math.abs(Math.sin(k * Math.PI * 3.5)) * (1 - k) * (1 - k) * innerHeight * 0.28;
+      const cy = ty - hop;
+      const ang = (1 - e) * Math.PI * 2 * 5;              // spin decays to 0 → lands on face "1"
+      const axis = norm([Math.cos(k * 7), Math.sin(k * 5.3), 0.6]);
+
+      const P = V.map(v => applyRf(rot(v, axis, ang)));
+      const Nr = N.map(n => applyRf(rot(n, axis, ang)));
+      const proj = p => { const sc = R * 4 / (4 - p[2]); return [cx + p[0] * sc, cy - p[1] * sc, sc]; };
+
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      ctx.lineJoin = 'round';
+      const order = F.map((_, i) => i).filter(i => Nr[i][2] > 0).sort((a, b) => Nr[a][2] - Nr[b][2]);
+      for (const i of order) {
+        const pts = F[i].map(vi => proj(P[vi]));
+        const lit = Math.max(0, dot(Nr[i], L));
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[2][0], pts[2][1]);
+        ctx.closePath();
+        ctx.fillStyle = `hsl(190 75% ${7 + lit * 20}%)`;
+        ctx.fill();
+        ctx.shadowColor = 'rgba(0,245,255,0.8)'; ctx.shadowBlur = 8;
+        ctx.strokeStyle = 'rgba(0,245,255,0.85)'; ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        if (Nr[i][2] > 0.3) { // number, scaled by how squarely the face points at us
+          const mx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3, my = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
+          const isOne = k >= 1 && label[i] === 1;
+          ctx.font = `700 ${Math.round(R * 0.32 * Nr[i][2] + 3)}px Orbitron, 'Segoe UI', sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = isOne ? '#ff2244' : '#00f5ff';
+          ctx.shadowColor = isOne ? 'rgba(255,34,68,0.9)' : 'rgba(0,245,255,0.7)';
+          ctx.shadowBlur = isOne ? 14 : 6;
+          ctx.fillText(label[i], mx, my + R * 0.02);
+          ctx.shadowBlur = 0;
+        }
+      }
+    }
+
+    function land() {
+      landed = true;
+      document.body.classList.add('fail');
+      setMsg('CRITICAL FAILURE', 'IT LOOKS LIKE YOU ROLLED A 1 ON FINDING THIS PAGE.', !reduce);
+    }
+
+    size();
+    addEventListener('resize', () => { size(); if (landed) draw(1); });
+    media.classList.add('open');
+
+    if (reduce) { draw(1); land(); return; }
+
+    // Suspense text while the die is rolling (replaced on landing)
+    setMsg('ROLLING FOR PAGE...', '');
+    setTimeout(() => {
+      const t0 = performance.now(), DUR = 2800;
+      (function frame(now) {
+        const k = Math.min(1, (now - t0) / DUR);
+        draw(k);
+        if (k < 1) requestAnimationFrame(frame); else land();
+      })(t0);
+    }, 900);
+  }
+
+  /* =====================  PICK AN OUTCOME  ===================== */
+  // Testing: append ?e404=d20 | eva | cristal | shiny | lottery | normal | message number to the URL
+  const force = new URLSearchParams(location.search).get('e404');
+
+  if (force === 'lottery' || (!force && Math.random() < CONFIG.lotteryOdds)) {
+    runLottery();
+  } else if (force === 'shiny' || (!force && Math.random() < CONFIG.shinyOdds)) {
+    runShiny();
+  } else if (force === 'cristal' || (!force && Math.random() < CONFIG.cristalChance)) {
+    runCristal();
+  } else if (force === 'd20') {
+    runD20();
+  } else if (force === 'eva') {
+    runEva();
+  } else if (force && /^\d+$/.test(force) && MESSAGES[+force]) {
+    runNormal(+force);
+  } else if (force === 'normal') {
+    runNormal();
+  } else {
+    const o = pickOutcome();
+    if (o === D20_OUTCOME) runD20();
+    else if (o === EVA_OUTCOME) runEva();
+    else runNormal(o);
+  }
+})();
 </script>
 
 </body>
