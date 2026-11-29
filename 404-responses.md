@@ -8,10 +8,10 @@ Add `?e404=` plus a keyword or number to force an outcome (for testing). With no
 
 | Event | Chance per load | Link |
 |---|---|---|
-| D20 roll (CRITICAL FAILURE) | 1 in 100 (same as a normal message) | https://kieran-tech.com/404?e404=d20 |
-| Evangelion (GET IN THE ROBOT, SHINJI.) | 1 in 100 (same as a normal message) | https://kieran-tech.com/404?e404=eva |
-| Cerveza Cristal (THE FORCE IS WITH YOU) | 1 in 200 | https://kieran-tech.com/404?e404=cristal |
+| D20 roll (CRITICAL FAILURE) | 1 in 102 (same as a normal message) | https://kieran-tech.com/404?e404=d20 |
+| Evangelion (GET IN THE ROBOT, SHINJI.) | 1 in 102 (same as a normal message) | https://kieran-tech.com/404?e404=eva |
 | FF7-style battle (beat it to go back a page) | 1 in 400 | https://kieran-tech.com/404?e404=battle |
+| Cerveza Cristal (THE FORCE IS WITH YOU) | 1 in 200 | https://kieran-tech.com/404?e404=cristal |
 | Shiny 404 | 1 in 4,096 | https://kieran-tech.com/404?e404=shiny |
 | Lottery (CONGRATULATIONS!) | 1 in 300,000,000 | https://kieran-tech.com/404?e404=lottery |
 
@@ -127,3 +127,5 @@ Each can be forced with its number, e.g. `https://kieran-tech.com/404?e404=0`.
 | 95 | POCKET SAND! | A distraction from the missing webpage. |
 | 96 | GOT DANG IT, BOBBY! | You broke the internet again. |
 | 97 | I'LL NEVER LET GO | The page, however, has already drifted away. |
+| 98 | JASON! | Just like Jason, you can call out for this page, but you will get no response. |
+| 99 | CAN IT RUN DOOM? | If you try hard enough, you might be able to play it on this browser. |

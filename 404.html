@@ -264,6 +264,21 @@
   }
   @keyframes bonziBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 
+  /* NOT-DOOM hidden mini game (original raycaster; Konami code or tap the big 404 five times) */
+  .nd { position: fixed; inset: 0; z-index: 70; background: #000; display: flex; align-items: center; justify-content: center; }
+  .nd canvas { image-rendering: pixelated; width: min(100vw, 160vh); height: min(62.5vw, 100vh); background: #000; touch-action: none; }
+  .nd-x {
+    position: absolute; top: 10px; right: 12px; z-index: 2; background: rgba(0,0,0,0.6); color: var(--cyan);
+    border: 1px solid var(--cyan); font: 700 0.7rem var(--font-display); letter-spacing: 0.1em; padding: 0.5rem 0.8rem; cursor: pointer;
+  }
+  .nd-pad { position: absolute; left: 0; right: 0; bottom: 10px; display: none; gap: 8px; padding: 0 12px; pointer-events: none; }
+  .nd-pad button {
+    pointer-events: auto; width: 56px; height: 56px; border-radius: 10px; background: rgba(0,245,255,0.18);
+    border: 1px solid var(--cyan); color: #fff; font: 700 1rem var(--font-display); touch-action: none; user-select: none;
+  }
+  .nd-pad .nd-fire { margin-left: auto; width: 84px; background: rgba(255,34,68,0.3); border-color: var(--red); }
+  @media (pointer: coarse) { .nd-pad { display: flex; } }
+
   /* Rare battle event (turn-based, ATB style) */
   [hidden] { display: none !important; }
   .quake { animation: quake 0.5s linear 2; }
@@ -417,6 +432,7 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
   /* Builds an image URL. On file:// (local testing) it stays relative; on a real site it is absolute,
      so it still works when this page is shown at any broken URL like /foo/bar. */
   const isLocal = location.protocol === 'file:';
+  let doomUnlocked = false;   // the hidden game only opens while the "CAN IT RUN DOOM?" message is showing
   const asset = name => (isLocal ? '' : CONFIG.basePath + '/') + CONFIG.picsFolder + '/' + name;
 
   // Make the Return to Base button and favicon respect basePath on a live site
@@ -531,7 +547,9 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     ['I TELL YOU HWHAT', "This page ain't right."],
     ['POCKET SAND!', 'A distraction from the missing webpage.'],
     ['GOT DANG IT, BOBBY!', 'You broke the internet again.'],
-    ["I'LL NEVER LET GO", 'The page, however, has already drifted away.']
+    ["I'LL NEVER LET GO", 'The page, however, has already drifted away.'],
+    ['JASON!', 'Just like Jason, you can call out for this page, but you will get no response.'],
+    ['CAN IT RUN DOOM?', 'If you try hard enough, you might be able to play it on this browser.']
   ];
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -560,6 +578,7 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
   function runNormal(i) {
     if (typeof i !== 'number') i = Math.floor(Math.random() * MESSAGES.length);
     const [h, s, special] = MESSAGES[i];
+    doomUnlocked = (h === 'CAN IT RUN DOOM?');
     setMsg(h, s);
     if (special === 'loading') loadingDots();
     if (special === 'rick') showGif(asset(CONFIG.rickGif), 'Rick Astley dancing');
@@ -750,6 +769,304 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
       setTimeout(open, 1700);
     }
   }
+
+  /* ===== NOT-DOOM: a tiny original raycaster shooter where the enemies are 404s =====
+     100% original code and art (no id Software / Doom assets). Hidden: only opens on the "CAN IT RUN DOOM?" message (Konami code, or tap the big 404 five times). */
+  function startGame() {
+    if (document.getElementById('nd')) return;
+    const W = 320, H = 200;
+    const MAP = [
+      '1111111111111111',
+      '1..............1',
+      '1..11......11..1',
+      '1..1........1..1',
+      '1.............21',
+      '1.....22.......1',
+      '1.....2........1',
+      '1..............1',
+      '1..............1',
+      '1.......2......1',
+      '1..2...22...1..1',
+      '1..............1',
+      '1..11......11..1',
+      '1..1........1..1',
+      '1..............1',
+      '1111111111111111'
+    ];
+    const SPAWNS = [[13.5,2.5],[14.5,14.5],[1.5,13.5],[8.5,7.5],[13.5,9.5],[1.5,7.5],[7.5,13.5],[6.5,3.5]];
+    const BOSS_SPAWNS = [[14.5,1.5],[1.5,14.5],[14.5,14.5],[8.5,8.5]];   // boss appears at whichever is farthest from you
+    const QUIPS = ["I'M TOTALLY NOT SPYWARE.", 'LET ME HELP YOU WITH THAT!', 'FREE SMILEYS! CLICK HERE!', "WE'RE FRIENDS NOW!"];
+
+    const wrap = document.createElement('div');
+    wrap.id = 'nd'; wrap.className = 'nd';
+    wrap.innerHTML = '<canvas width="' + W + '" height="' + H + '" aria-label="Hidden mini game"></canvas>' +
+      '<button class="nd-x" aria-label="Close game">✕ ESC</button>' +
+      '<div class="nd-pad"><button data-k="left">◀</button><button data-k="up">▲</button><button data-k="down">▼</button>' +
+      '<button data-k="right">▶</button><button data-k="fire" class="nd-fire">FIRE</button></div>';
+    document.body.appendChild(wrap);
+    const cv = wrap.querySelector('canvas'), g = cv.getContext('2d');
+
+    // enemy sprites: a glitchy error window with 404 in it (drawn in code, no image files)
+    const mkSprite = (main, glitch) => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const s = c.getContext('2d');
+      s.fillStyle = glitch ? 'rgba(50,0,10,0.9)' : main; s.fillRect(6, 14, 52, 36);
+      s.strokeStyle = main; s.lineWidth = 2; s.strokeRect(6, 14, 52, 36);
+      s.font = '900 22px Orbitron, "Courier New", monospace'; s.textAlign = 'center'; s.textBaseline = 'middle';
+      if (glitch) { s.fillStyle = '#00f5ff'; s.fillText('404', 30, 33); }
+      s.fillStyle = glitch ? main : '#000'; s.fillText('404', 32, 32);
+      return c;
+    };
+    const SPR = mkSprite('#ff2244', true), SPR_HIT = mkSprite('#ffffff', false);
+
+    // Final boss sprite: your own bonzi picture from "404 pics" if it loads, otherwise a generic purple buddy drawn in code
+    const BOSS_FB = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const s = c.getContext('2d');
+      s.fillStyle = '#7b3fbf'; s.beginPath(); s.arc(32, 40, 20, 0, 6.3); s.fill();
+      s.fillStyle = '#9b5de0'; s.beginPath(); s.arc(32, 25, 16, 0, 6.3); s.fill();
+      s.fillStyle = '#e6c7f5'; s.beginPath(); s.arc(32, 29, 10, 0, 6.3); s.fill();
+      s.fillStyle = '#000'; s.fillRect(26, 25, 4, 4); s.fillRect(35, 25, 4, 4); s.fillRect(28, 33, 9, 2);
+      return c;
+    })();
+    let bossImg = null;
+    (function loadBoss(n) {
+      const all = [].concat(CONFIG.bonziImage);
+      const paths = all.filter(p => /\.gif$/i.test(p)).concat(all.filter(p => !/\.gif$/i.test(p)));   // prefer bonzi.gif
+      if (n >= paths.length) return;
+      const im = new Image();
+      im.onload = () => {
+        bossImg = im;
+        // Keep the gif in the page (invisible) so the browser keeps animating it while we draw it on the canvas
+        im.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none';
+        wrap.appendChild(im);
+      };
+      im.onerror = () => loadBoss(n + 1);
+      im.src = asset(paths[n]);
+    })(0);
+    // The boss's projectiles: retro pop-up windows
+    const POP = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const s = c.getContext('2d');
+      s.fillStyle = '#d4d0c8'; s.fillRect(6, 14, 52, 36);
+      s.fillStyle = '#0a246a'; s.fillRect(6, 14, 52, 9);
+      s.fillStyle = '#d4d0c8'; s.fillRect(48, 15, 8, 7);
+      s.strokeStyle = '#000'; s.lineWidth = 2; s.strokeRect(6, 14, 52, 36);
+      s.fillStyle = '#000'; s.font = '900 22px "Courier New", monospace'; s.textAlign = 'center'; s.textBaseline = 'middle';
+      s.fillText('!', 32, 38);
+      return c;
+    })();
+
+    const sky = g.createLinearGradient(0, 0, 0, H / 2); sky.addColorStop(0, '#000'); sky.addColorStop(1, '#08121f');
+    const flr = g.createLinearGradient(0, H / 2, 0, H); flr.addColorStop(0, '#07131c'); flr.addColorStop(1, '#010305');
+
+    const keys = {}, zBuf = new Array(W).fill(0);
+    let P, dirX, dirY, planeX, planeY, hp, enemies, kills, fireCd, kick, hurt, over, won, intro, raf, last, boss, shots, warn, quipT, quipI;
+    const reset = () => {
+      P = { x: 1.5, y: 1.5 }; dirX = 1; dirY = 0; planeX = 0; planeY = 0.66;
+      hp = 100; kills = 0; fireCd = 0; kick = 0; hurt = 0; over = false; won = false; intro = 3.5;
+      enemies = SPAWNS.map(p => ({ kind: 'e', x: p[0], y: p[1], hp: 3, flash: 0, cd: 0 }));
+      boss = null; shots = []; warn = 0; quipT = 0; quipI = 0;
+    };
+    reset();
+
+    const solid = (x, y) => MAP[y | 0][x | 0] !== '.';
+    const step = (o, nx, ny) => {
+      const r = 0.25, sx = nx > o.x ? r : -r, sy = ny > o.y ? r : -r;
+      if (!solid(nx + sx, o.y)) o.x = nx;
+      if (!solid(o.x, ny + sy)) o.y = ny;
+    };
+    const toCam = e => {
+      const dx = e.x - P.x, dy = e.y - P.y, inv = 1 / (planeX * dirY - dirX * planeY);
+      const tx = inv * (dirY * dx - dirX * dy), ty = inv * (-planeY * dx + planeX * dy);
+      return { y: ty, sx: Math.floor(W / 2 * (1 + tx / ty)), size: Math.abs(Math.floor(H / ty)) };
+    };
+    // How to draw each kind of thing: image, source size, and on-screen width/height relative to a 1-unit enemy
+    const info = o => {
+      if (o.kind === 'boss') {
+        const im = bossImg || BOSS_FB, iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+        return { img: im, iw, ih, w: 1.6 * iw / ih, h: 1.6 };
+      }
+      if (o.kind === 'shot') return { img: POP, iw: 64, ih: 64, w: 0.35, h: 0.35 };
+      return { img: o.flash > 0 ? SPR_HIT : SPR, iw: 64, ih: 64, w: 1, h: 1 };
+    };
+    const summonBoss = () => {
+      let best = BOSS_SPAWNS[0], bd = -1;
+      for (const p of BOSS_SPAWNS) { const d = Math.hypot(p[0] - P.x, p[1] - P.y); if (d > bd) { bd = d; best = p; } }
+      boss = { kind: 'boss', x: best[0], y: best[1], hp: 30, max: 30, flash: 0, cd: 0, fireT: 2.5 };
+      warn = 3; quipT = 4; quipI = 0;
+    };
+    const shoot = () => {
+      kick = 1;
+      let best = null, bd = 1e9;
+      for (const e of enemies.concat(boss ? [boss] : [])) {
+        if (e.hp <= 0) continue;
+        const t = toCam(e), inf = info(e);
+        if (t.y > 0.3 && t.y < bd && Math.abs(t.sx - W / 2) < t.size * inf.w * 0.35 && zBuf[W >> 1] > t.y) { best = e; bd = t.y; }
+      }
+      if (best) {
+        best.hp--; best.flash = 0.12;
+        if (best.hp <= 0) {
+          if (best.kind === 'boss') won = true;
+          else if (++kills === enemies.length) summonBoss();
+        }
+      }
+    };
+
+    const update = dt => {
+      intro = Math.max(0, intro - dt); kick = Math.max(0, kick - dt * 5); hurt = Math.max(0, hurt - dt * 2); fireCd -= dt;
+      const turn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (turn) {
+        const a = turn * 2.4 * dt, c = Math.cos(a), s2 = Math.sin(a);
+        [dirX, dirY] = [dirX * c - dirY * s2, dirX * s2 + dirY * c];
+        [planeX, planeY] = [planeX * c - planeY * s2, planeX * s2 + planeY * c];
+      }
+      const mv = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+      if (mv) step(P, P.x + dirX * 3 * dt * mv, P.y + dirY * 3 * dt * mv);
+      if (keys.fire && fireCd <= 0) { fireCd = 0.28; shoot(); }
+      for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        e.flash = Math.max(0, e.flash - dt); e.cd -= dt;
+        const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy);
+        if (d < 9 && d > 0.8) step(e, e.x + dx / d * 0.7 * dt, e.y + dy / d * 0.7 * dt);
+        if (d <= 0.9 && e.cd <= 0) { e.cd = 0.8; hp -= 8; hurt = 0.5; if (hp <= 0) { hp = 0; over = true; } }
+      }
+      warn = Math.max(0, warn - dt);
+      if (boss && boss.hp > 0) {
+        boss.flash = Math.max(0, boss.flash - dt);
+        if (warn <= 0) {                                   // boss acts after the warning
+          boss.cd -= dt; boss.fireT -= dt; quipT -= dt;
+          const dx = P.x - boss.x, dy = P.y - boss.y, d = Math.hypot(dx, dy);
+          if (d > 2.5) step(boss, boss.x + dx / d * 0.9 * dt, boss.y + dy / d * 0.9 * dt);
+          if (d <= 1.4 && boss.cd <= 0) { boss.cd = 0.8; hp -= 15; hurt = 0.6; if (hp <= 0) { hp = 0; over = true; } }
+          if (boss.fireT <= 0 && d > 1) {
+            boss.fireT = 1.6;
+            shots.push({ kind: 'shot', x: boss.x, y: boss.y, vx: dx / d * 3.5, vy: dy / d * 3.5, life: 6 });
+          }
+          if (quipT <= 0) { quipT = 4; quipI = (quipI + 1) % QUIPS.length; }
+        }
+      }
+      for (const sh of shots) {                            // pop-up projectiles
+        sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.life -= dt;
+        if (solid(sh.x, sh.y)) sh.life = 0;
+        else if (Math.hypot(P.x - sh.x, P.y - sh.y) < 0.5) { sh.life = 0; hp -= 10; hurt = 0.5; if (hp <= 0) { hp = 0; over = true; } }
+      }
+      shots = shots.filter(sh => sh.life > 0);
+    };
+
+    const text = (t, x, y, size, color) => {
+      g.font = size + 'px "Courier New", monospace'; g.textAlign = 'center'; g.fillStyle = color; g.fillText(t, x, y);
+    };
+    const render = () => {
+      g.fillStyle = sky; g.fillRect(0, 0, W, H / 2);
+      g.fillStyle = flr; g.fillRect(0, H / 2, W, H / 2);
+      for (let x = 0; x < W; x++) {                       // walls (DDA raycasting)
+        const cam = 2 * x / W - 1, rx = dirX + planeX * cam, ry = dirY + planeY * cam;
+        let mx = P.x | 0, my = P.y | 0;
+        const ddx = Math.abs(1 / (rx || 1e-9)), ddy = Math.abs(1 / (ry || 1e-9));
+        let sx, sy, sdx, sdy, side = 0, hit;
+        if (rx < 0) { sx = -1; sdx = (P.x - mx) * ddx; } else { sx = 1; sdx = (mx + 1 - P.x) * ddx; }
+        if (ry < 0) { sy = -1; sdy = (P.y - my) * ddy; } else { sy = 1; sdy = (my + 1 - P.y) * ddy; }
+        for (;;) {
+          if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; } else { sdy += ddy; my += sy; side = 1; }
+          hit = MAP[my][mx]; if (hit !== '.') break;
+        }
+        const dist = Math.max(0.05, side === 0 ? sdx - ddx : sdy - ddy);
+        zBuf[x] = dist;
+        let wx = side === 0 ? P.y + dist * ry : P.x + dist * rx; wx -= Math.floor(wx);
+        const lh = Math.min(H * 4, Math.floor(H / dist));
+        const k = Math.max(0.12, 1 / (1 + dist * 0.28)) * (side ? 0.65 : 1) * (wx < 0.06 || wx > 0.94 ? 0.45 : 1);
+        const base = hit === '1' ? [0, 205, 235] : [0, 225, 120];
+        g.fillStyle = 'rgb(' + (base[0] * k | 0) + ',' + (base[1] * k | 0) + ',' + (base[2] * k | 0) + ')';
+        g.fillRect(x, (H - lh) / 2, 1, lh);
+        g.fillStyle = 'rgba(0,0,0,0.3)';                  // panel lines
+        g.fillRect(x, H / 2 - lh / 6, 1, 1); g.fillRect(x, H / 2 + lh / 6, 1, 1);
+      }
+      enemies.filter(e => e.hp > 0).concat(boss && boss.hp > 0 ? [boss] : [], shots)
+        .map(o => ({ o, t: toCam(o), inf: info(o) })).filter(d => d.t.y > 0.2)
+        .sort((a, b) => b.t.y - a.t.y).forEach(({ o, t, inf }) => {   // billboards, far to near
+          const sw = Math.max(1, Math.floor(t.size * inf.w)), sh = Math.floor(t.size * inf.h), x0 = t.sx - (sw >> 1);
+          const flash = o.kind === 'boss' && o.flash > 0;
+          if (flash) g.filter = 'brightness(2.5)';
+          for (let x = Math.max(0, x0); x < Math.min(W, x0 + sw); x++) {
+            if (t.y < zBuf[x]) g.drawImage(inf.img, ((x - x0) * inf.iw / sw) | 0, 0, 1, inf.ih, x, H / 2 - sh / 2, 1, sh);
+          }
+          if (flash) g.filter = 'none';
+        });
+      const gy = H - 34 + kick * 6;                          // weapon + crosshair
+      g.fillStyle = '#0b2a33'; g.fillRect(W / 2 - 10, gy, 20, 40);
+      g.fillStyle = '#00f5ff'; g.fillRect(W / 2 - 3, gy - 8, 6, 14);
+      if (kick > 0.6) { g.fillStyle = '#fff'; g.fillRect(W / 2 - 5, gy - 18, 10, 10); }
+      g.fillStyle = '#00f5ff'; g.fillRect(W / 2 - 1, H / 2 - 4, 2, 8); g.fillRect(W / 2 - 4, H / 2 - 1, 8, 2);
+      if (hurt > 0) { g.fillStyle = 'rgba(255,0,40,' + (hurt * 0.5) + ')'; g.fillRect(0, 0, W, H); }
+      text('HEALTH ' + hp, 40, 10, 9, '#00ff88');
+      text(boss ? 'BOSS FIGHT' : '404s LEFT ' + (enemies.length - kills), W - 46, 10, 9, '#ff2244');
+      if (warn > 0) text('WARNING: BONZI BUDDY APPEARED!', W / 2, 60, 10, '#ffb000');
+      if (boss && boss.hp > 0 && warn <= 0) {
+        text('BONZI BUDDY', W / 2, 11, 8, '#e6c7f5');
+        g.fillStyle = '#2a0a3a'; g.fillRect(60, 14, 200, 6);
+        g.fillStyle = '#b36bff'; g.fillRect(60, 14, 200 * boss.hp / boss.max, 6);
+        text(QUIPS[quipI], W / 2, 34, 9, '#ffe680');
+      }
+      if (intro > 0) text('LEVEL 1: THE BROKEN LINK  -  DESTROY ALL 404s', W / 2, 40, 9, '#c8e0f0');
+      if (won || over) {
+        g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(0, 0, W, H);
+        text(won ? 'LEVEL CLEARED' : 'YOU DIED', W / 2, 90, 18, won ? '#00ff88' : '#ff2244');
+        text(won ? 'BONZI UNINSTALLED. (There is still no page.)' : 'The 404s win this time.', W / 2, 110, 9, '#c8e0f0');
+        text('R = play again    ESC = exit', W / 2, 130, 9, '#00f5ff');
+      }
+    };
+
+    const frame = now => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!over && !won) update(dt);
+      render();
+      raf = requestAnimationFrame(frame);
+    };
+
+    const KEYMAP = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ' ': 'fire' };
+    const kd = e => {
+      const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (k) { keys[k] = true; e.preventDefault(); }
+      if (e.key === 'r' || e.key === 'R') reset();
+      if (e.key === 'Escape') close();
+    };
+    const ku = e => { const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) keys[k] = false; };
+    const close = () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku);
+      wrap.remove();
+    };
+    document.addEventListener('keydown', kd); document.addEventListener('keyup', ku);
+    wrap.querySelector('.nd-x').addEventListener('click', close);
+    wrap.querySelectorAll('.nd-pad button').forEach(b => {
+      const set = v => () => { keys[b.dataset.k] = v; };
+      b.addEventListener('pointerdown', set(true)); b.addEventListener('pointerup', set(false));
+      b.addEventListener('pointerleave', set(false)); b.addEventListener('pointercancel', set(false));
+    });
+    cv.addEventListener('pointerdown', () => { keys.fire = true; if (over || won) reset(); });
+    cv.addEventListener('pointerup', () => { keys.fire = false; });
+
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  // Ways in (only while the "CAN IT RUN DOOM?" message is showing): Konami code, or five quick taps on the big 404 (phones)
+  (function () {
+    const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+    let pos = 0;
+    document.addEventListener('keydown', e => {
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      pos = (k === KONAMI[pos]) ? pos + 1 : (k === KONAMI[0] ? 1 : 0);
+      if (pos === KONAMI.length) { pos = 0; if (doomUnlocked) startGame(); }
+    });
+    let taps = 0, timer;
+    const big = document.querySelector('.error-code');
+    if (big) big.addEventListener('click', () => {
+      clearTimeout(timer); timer = setTimeout(() => { taps = 0; }, 1500);
+      if (++taps >= 5) { taps = 0; if (doomUnlocked) startGame(); }
+    });
+  })();
 
   /* ===== Cerveza Cristal: normal 404 -> cut to black -> hand presents a bottle ===== */
   const HAND_SVG = '<svg viewBox="30 0 160 160" aria-hidden="true">' +
@@ -966,7 +1283,7 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
   }
 
   /* =====================  PICK AN OUTCOME  ===================== */
-  // Testing: append ?e404=d20 | eva | battle | cristal | shiny | lottery | normal | message number to the URL
+  // Testing: append ?e404=d20 | eva | doom | battle | cristal | shiny | lottery | normal | message number to the URL
   const force = new URLSearchParams(location.search).get('e404');
 
   if (force === 'lottery' || (!force && Math.random() < CONFIG.lotteryOdds)) {
@@ -981,6 +1298,9 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     runD20();
   } else if (force === 'eva') {
     runEva();
+  } else if (force === 'doom') {
+    runNormal(MESSAGES.length - 1);   // CAN IT RUN DOOM? ...then the game opens
+    startGame();
   } else if (force && /^\d+$/.test(force) && MESSAGES[+force]) {
     runNormal(+force);
   } else if (force === 'normal') {
