@@ -277,7 +277,25 @@
     border: 1px solid var(--cyan); color: #fff; font: 700 1rem var(--font-display); touch-action: none; user-select: none;
   }
   .nd-pad .nd-fire { margin-left: auto; width: 84px; background: rgba(255,34,68,0.3); border-color: var(--red); }
-  @media (pointer: coarse) { .nd-pad { display: flex; } }
+  @media (pointer: coarse) { .nd.playing .nd-pad { display: flex; } }
+  .nd-menu {
+    position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 0.9rem; padding: 1.5rem; text-align: center; background: rgba(2,4,9,0.95); font-family: var(--font-mono);
+  }
+  .nd-menu h2 { font: 900 clamp(2rem, 8vw, 3.6rem) var(--font-display); color: var(--red); text-shadow: var(--glow-red); letter-spacing: 0.06em; }
+  .nd-sub { color: var(--cyan); letter-spacing: 0.2em; font-size: 0.8rem; }
+  .nd-menu ul { list-style: none; color: rgba(200,224,240,0.75); font-size: clamp(0.75rem, 2.4vw, 0.9rem); line-height: 1.9; letter-spacing: 0.08em; }
+  .nd-volrow { display: flex; align-items: center; gap: 0.8rem; color: var(--cyan); font: 700 0.75rem var(--font-display); letter-spacing: 0.12em; }
+  .nd-volrow input, .nd-vol input { accent-color: var(--cyan); width: min(220px, 50vw); }
+  .nd-start {
+    font: 700 0.9rem var(--font-display); letter-spacing: 0.15em; padding: 0.9rem 2.2rem; cursor: pointer;
+    background: transparent; color: var(--cyan); border: 1px solid var(--cyan);
+  }
+  .nd-start:hover, .nd-start:focus-visible { background: var(--cyan); color: var(--bg); }
+  .nd-menu small { color: rgba(200,224,240,0.45); font-size: 0.7rem; letter-spacing: 0.08em; }
+  .nd-vol { position: absolute; top: 12px; left: 12px; z-index: 2; display: none; align-items: center; gap: 0.4rem; color: var(--cyan); }
+  .nd-vol input { width: 90px; }
+  .nd.playing .nd-vol { display: flex; }
 
   /* Rare battle event (turn-based, ATB style) */
   [hidden] { display: none !important; }
@@ -424,7 +442,8 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     picsFolder:  '404%20pics',
     evaImage:    'sinj.jpeg',                        // Evangelion event
     rickGif:     'rick.gif',                         // "Never Gonna Give You Up"
-    bonziImage:  ['bonzi.png', 'bonzi.gif']          // "Bonzi Says..." (first one found is used)
+    bonziImage:  ['bonzi.png', 'bonzi.gif'],         // "Bonzi Says..." corner buddy (first one found is used)
+    bossImage:   ['boss.png', 'bonzi.gif']           // final boss in the mini game (first one found is used)
   };
   // Every message, the D20, and the Evangelion event are equally likely.
   // Cristal, shiny and lottery are separate rarer rolls (see the odds above).
@@ -802,7 +821,12 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     wrap.innerHTML = '<canvas width="' + W + '" height="' + H + '" aria-label="Hidden mini game"></canvas>' +
       '<button class="nd-x" aria-label="Close game">✕ ESC</button>' +
       '<div class="nd-pad"><button data-k="left">◀</button><button data-k="up">▲</button><button data-k="down">▼</button>' +
-      '<button data-k="right">▶</button><button data-k="fire" class="nd-fire">FIRE</button></div>';
+      '<button data-k="right">▶</button><button data-k="fire" class="nd-fire">FIRE</button></div>' +
+      '<label class="nd-vol">♪ <input type="range" min="0" max="100" data-vol aria-label="Music volume"></label>' +
+      '<div class="nd-menu" role="dialog" aria-label="Game menu"><h2>NOT-DOOM</h2><p class="nd-sub">LEVEL 1: THE BROKEN LINK</p>' +
+      '<ul><li>MOVE: ARROW KEYS / WASD</li><li>SHOOT: SPACE, CLICK OR TAP</li><li>RESTART: R &nbsp;&nbsp; EXIT: ESC</li><li>PHONES: USE THE ON-SCREEN BUTTONS</li></ul>' +
+      '<label class="nd-volrow">♪ MUSIC VOLUME <input type="range" min="0" max="100" data-vol aria-label="Music volume"></label>' +
+      '<button class="nd-start">▶ START</button><small>Music only plays after you press Start. Set the volume first (0 = silent).</small></div>';
     document.body.appendChild(wrap);
     const cv = wrap.querySelector('canvas'), g = cv.getContext('2d');
 
@@ -831,15 +855,15 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     })();
     let bossImg = null;
     (function loadBoss(n) {
-      const all = [].concat(CONFIG.bonziImage);
-      const paths = all.filter(p => /\.gif$/i.test(p)).concat(all.filter(p => !/\.gif$/i.test(p)));   // prefer bonzi.gif
+      const paths = [].concat(CONFIG.bossImage);                     // boss.png first, then bonzi.gif
       if (n >= paths.length) return;
       const im = new Image();
       im.onload = () => {
         bossImg = im;
-        // Keep the gif in the page (invisible) so the browser keeps animating it while we draw it on the canvas
-        im.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none';
-        wrap.appendChild(im);
+        if (/\.gif$/i.test(paths[n])) {   // keep a gif in the page (invisible) so it keeps animating on the canvas
+          im.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none';
+          wrap.appendChild(im);
+        }
       };
       im.onerror = () => loadBoss(n + 1);
       im.src = asset(paths[n]);
@@ -869,6 +893,101 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
       boss = null; shots = []; warn = 0; quipT = 0; quipI = 0;
     };
     reset();
+
+    // ---- Music: an original, synthesized metal-style loop (Web Audio; no audio files, nothing copied) ----
+    let actx = null, master = null, musicTimer = null, vol = 0.4;
+    try { const sv = localStorage.getItem('nd-vol'); if (sv !== null && !isNaN(+sv)) vol = Math.min(1, Math.max(0, +sv)); } catch (e) {}
+    const setVol = v => {
+      vol = v;
+      try { localStorage.setItem('nd-vol', v); } catch (e) {}
+      if (master) master.gain.value = vol * vol * 0.6;
+      wrap.querySelectorAll('[data-vol]').forEach(i => { i.value = Math.round(v * 100); });
+    };
+    wrap.querySelectorAll('[data-vol]').forEach(inp => {
+      inp.addEventListener('input', () => setVol(inp.value / 100));
+      inp.addEventListener('pointerup', () => inp.blur());      // give the keyboard back to the game
+    });
+    setVol(vol);
+
+    const RIFF = [0, 0, null, 0, null, 0, 1, null, 0, 0, null, 0, 3, null, 1, 0];   // semitones above the bar's root
+    const ROOTS = [0, 0, -4, -2];                                                   // 4-bar loop, root moves each bar
+    const LEAD = [
+      [0, null, null, null, 1, null, null, null, 3, null, null, null, 1, null, null, null],
+      [0, null, null, null, null, null, 7, null, 5, null, null, null, 3, null, 1, null],
+      [-4, null, null, null, null, null, 3, null, 1, null, null, null, 0, null, null, null],
+      [-2, null, null, null, null, null, null, null, 0, null, 1, null, 3, null, null, null]
+    ];
+    const KICK = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+    const vis = () => { if (actx) { if (document.hidden) actx.suspend(); else actx.resume(); } };
+
+    const startMusic = () => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || actx) return;
+      actx = new AC();
+      master = actx.createGain(); master.gain.value = vol * vol * 0.6; master.connect(actx.destination);
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) curve[i] = Math.tanh((i / 512 - 1) * 7);
+      const dist = actx.createWaveShaper(); dist.curve = curve;
+      const cab = actx.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 2600;
+      const gtr = actx.createGain(); gtr.gain.value = 0.35;
+      gtr.connect(dist); dist.connect(cab); cab.connect(master);
+      const leadBus = actx.createGain(); leadBus.gain.value = 0.07; leadBus.connect(master);
+      const noise = actx.createBuffer(1, actx.sampleRate >> 1, actx.sampleRate);
+      const nd = noise.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+      const env = (gn, t, a, d, peak) => {
+        gn.gain.setValueAtTime(0.0001, t);
+        gn.gain.linearRampToValueAtTime(peak, t + a);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+      };
+      const tone = (type, f, t, dur, bus, peak, detune) => {
+        const o = actx.createOscillator(), gn = actx.createGain();
+        o.type = type; o.frequency.value = f; if (detune) o.detune.value = detune;
+        env(gn, t, 0.005, dur, peak); o.connect(gn); gn.connect(bus); o.start(t); o.stop(t + dur + 0.05);
+      };
+      const hit = (t, kind) => {
+        if (kind === 'kick') {
+          const o = actx.createOscillator(), gn = actx.createGain();
+          o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+          env(gn, t, 0.002, 0.16, 1); o.connect(gn); gn.connect(master); o.start(t); o.stop(t + 0.2);
+        } else {
+          const src = actx.createBufferSource(), f = actx.createBiquadFilter(), gn = actx.createGain();
+          src.buffer = noise; f.type = kind === 'snare' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 'snare' ? 1800 : 7000;
+          env(gn, t, 0.001, kind === 'snare' ? 0.14 : 0.04, kind === 'snare' ? 0.6 : 0.18);
+          src.connect(f); f.connect(gn); gn.connect(master); src.start(t); src.stop(t + 0.2);
+          if (kind === 'snare') tone('triangle', 190, t, 0.1, master, 0.3);
+        }
+      };
+      const play = (bar, s, t, sd) => {
+        const n = RIFF[s];
+        if (n !== null) {
+          const f = 82.41 * Math.pow(2, (ROOTS[bar] + n) / 12);       // E2-based chugging riff
+          tone('sawtooth', f, t, sd * 0.9, gtr, 0.9);
+          tone('sawtooth', f * 2, t, sd * 0.6, gtr, 0.25, 7);
+        }
+        const l = LEAD[bar][s];
+        if (l !== null) tone('square', 329.63 * Math.pow(2, l / 12), t, sd * 3.2, leadBus, 1);
+        if (KICK[s]) hit(t, 'kick');
+        if (s === 4 || s === 12 || (bar === 3 && s >= 14)) hit(t, 'snare');
+        if (boss || s % 2 === 0) hit(t, 'hat');                       // boss fight: hats on every 16th
+      };
+
+      let step = 0, nextT = actx.currentTime + 0.1;
+      const sched = () => {
+        while (actx && nextT < actx.currentTime + 0.15) {
+          const sd = 60 / (boss ? 176 : 150) / 4;                     // faster during the boss fight
+          play((step >> 4) & 3, step & 15, nextT, sd);
+          nextT += sd; step++;
+        }
+      };
+      sched(); musicTimer = setInterval(sched, 30);
+      document.addEventListener('visibilitychange', vis);
+    };
+    const stopMusic = () => {
+      clearInterval(musicTimer); document.removeEventListener('visibilitychange', vis);
+      if (actx) { actx.close(); actx = null; master = null; }
+    };
 
     const solid = (x, y) => MAP[y | 0][x | 0] !== '.';
     const step = (o, nx, ny) => {
@@ -957,7 +1076,10 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     const text = (t, x, y, size, color) => {
       g.font = size + 'px "Courier New", monospace'; g.textAlign = 'center'; g.fillStyle = color; g.fillText(t, x, y);
     };
+    const GLITCH_TXT = ['404', 'NULL', '0xDEAD', 'ERR', 'undefined', '404', '%s', 'NaN'];
     const render = () => {
+      // The more damage Bonzi takes, the more the level corrupts (0 → 1)
+      const gl = (boss && boss.hp > 0 && warn <= 0 ? 1 - boss.hp / boss.max : 0) * (reduce ? 0.3 : 1);
       g.fillStyle = sky; g.fillRect(0, 0, W, H / 2);
       g.fillStyle = flr; g.fillRect(0, H / 2, W, H / 2);
       for (let x = 0; x < W; x++) {                       // walls (DDA raycasting)
@@ -976,9 +1098,11 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
         let wx = side === 0 ? P.y + dist * ry : P.x + dist * rx; wx -= Math.floor(wx);
         const lh = Math.min(H * 4, Math.floor(H / dist));
         const k = Math.max(0.12, 1 / (1 + dist * 0.28)) * (side ? 0.65 : 1) * (wx < 0.06 || wx > 0.94 ? 0.45 : 1);
-        const base = hit === '1' ? [0, 205, 235] : [0, 225, 120];
+        let base = hit === '1' ? [0, 205, 235] : [0, 225, 120];
+        if (gl > 0 && Math.random() < gl * 0.04) base = [(Math.random() * 255) | 0, (Math.random() * 255) | 0, (Math.random() * 255) | 0];
+        const jy = (gl > 0.3 && Math.random() < gl * 0.06) ? ((Math.random() - 0.5) * 24) | 0 : 0;
         g.fillStyle = 'rgb(' + (base[0] * k | 0) + ',' + (base[1] * k | 0) + ',' + (base[2] * k | 0) + ')';
-        g.fillRect(x, (H - lh) / 2, 1, lh);
+        g.fillRect(x, (H - lh) / 2 + jy, 1, lh);
         g.fillStyle = 'rgba(0,0,0,0.3)';                  // panel lines
         g.fillRect(x, H / 2 - lh / 6, 1, 1); g.fillRect(x, H / 2 + lh / 6, 1, 1);
       }
@@ -993,6 +1117,28 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
           }
           if (flash) g.filter = 'none';
         });
+      if (gl > 0) {                                           // glitch post-effects
+        for (let i = 0, n = Math.ceil(gl * 8); i < n; i++) {   // shifted horizontal slices
+          const y = (Math.random() * H) | 0, h = 2 + ((Math.random() * 14 * gl) | 0), dx = ((Math.random() - 0.5) * 44 * gl) | 0;
+          g.drawImage(cv, 0, y, W, h, dx, y, W, h);
+        }
+        for (let i = 0, n = Math.floor(gl * 28); i < n; i++) {  // colour noise blocks
+          g.fillStyle = 'hsla(' + ((Math.random() * 360) | 0) + ',100%,55%,0.5)';
+          g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 2 + ((Math.random() * 9) | 0), 1 + ((Math.random() * 3) | 0));
+        }
+        if (Math.random() < gl * 0.5) {
+          g.fillStyle = Math.random() < 0.5 ? 'rgba(0,245,255,0.2)' : 'rgba(255,0,170,0.2)';
+          g.fillRect(0, (Math.random() * H) | 0, W, 2 + ((Math.random() * 8) | 0));
+        }
+        if (!reduce && Math.random() < gl * 0.12) {            // brief inverted band
+          g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff';
+          g.fillRect(0, (Math.random() * H) | 0, W, 3 + ((Math.random() * 10) | 0));
+          g.globalCompositeOperation = 'source-over';
+        }
+        if (gl > 0.35 && Math.random() < gl * 0.3) {
+          text(GLITCH_TXT[(Math.random() * GLITCH_TXT.length) | 0], (Math.random() * W) | 0, 20 + ((Math.random() * (H - 40)) | 0), 8 + ((Math.random() * 10) | 0), 'rgba(255,34,68,0.75)');
+        }
+      }
       const gy = H - 34 + kick * 6;                          // weapon + crosshair
       g.fillStyle = '#0b2a33'; g.fillRect(W / 2 - 10, gy, 20, 40);
       g.fillStyle = '#00f5ff'; g.fillRect(W / 2 - 3, gy - 8, 6, 14);
@@ -1025,15 +1171,26 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     };
 
     const KEYMAP = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ' ': 'fire' };
+    let started = false;
+    const begin = () => {
+      if (started) return;
+      started = true;
+      wrap.classList.add('playing');
+      wrap.querySelector('.nd-menu').hidden = true;
+      startMusic();                                   // sound only starts after the visitor presses Start
+      reset(); last = performance.now(); raf = requestAnimationFrame(frame);
+    };
     const kd = e => {
+      if (e.key === 'Escape') { close(); return; }
+      if (!started) { if (e.key === 'Enter') begin(); return; }
+      if (e.target && e.target.type === 'range') return;
       const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (k) { keys[k] = true; e.preventDefault(); }
       if (e.key === 'r' || e.key === 'R') reset();
-      if (e.key === 'Escape') close();
     };
     const ku = e => { const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) keys[k] = false; };
     const close = () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf); stopMusic();
       document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku);
       wrap.remove();
     };
@@ -1047,8 +1204,8 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
     cv.addEventListener('pointerdown', () => { keys.fire = true; if (over || won) reset(); });
     cv.addEventListener('pointerup', () => { keys.fire = false; });
 
-    last = performance.now();
-    raf = requestAnimationFrame(frame);
+    wrap.querySelector('.nd-start').addEventListener('click', begin);
+    wrap.querySelector('.nd-start').focus();
   }
 
   // Ways in (only while the "CAN IT RUN DOOM?" message is showing): Konami code, or five quick taps on the big 404 (phones)
