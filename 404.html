@@ -264,6 +264,55 @@
   }
   @keyframes bonziBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 
+  /* Rare battle event (turn-based, ATB style) */
+  [hidden] { display: none !important; }
+  .quake { animation: quake 0.5s linear 2; }
+  @keyframes quake { 0%,100% { transform: translate(0); } 25% { transform: translate(-6px, 3px); } 75% { transform: translate(6px, -3px); } }
+  .battle {
+    position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; gap: 0.6rem;
+    padding: clamp(0.6rem, 2vw, 1.2rem); background: rgba(2,4,9,0.96); color: #fff;
+    font-family: var(--font-display); text-shadow: 1px 1px 0 #000;
+    clip-path: circle(0% at 50% 50%); transition: clip-path 0.9s ease-in;
+  }
+  .battle.open { clip-path: circle(150% at 50% 50%); }
+  .battle.shake { animation: quake 0.25s linear; }
+  .bt-win {
+    background: linear-gradient(180deg, #14238f 0%, #030a3d 100%);
+    border: 2px solid #cfe8ff; border-radius: 8px; box-shadow: 0 0 0 1px #000, 0 0 16px rgba(0,245,255,0.2);
+    padding: 0.6rem 0.8rem;
+  }
+  .bt-msg { text-align: center; font-size: clamp(0.7rem, 2.2vw, 0.95rem); letter-spacing: 0.08em; min-height: 2.6em; }
+  .bt-field { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; gap: 0.6rem; min-height: 0; }
+  .bt-enemy { font-size: clamp(5rem, 18vw, 9rem); font-weight: 900; color: var(--red); text-shadow: var(--glow-red); line-height: 1; transition: all 1.2s ease; }
+  .bt-enemy.hit { animation: btHit 0.3s linear; }
+  .bt-enemy.dead { opacity: 0; transform: scale(1.25); filter: blur(10px); }
+  @keyframes btHit { 0%,100% { transform: translateX(0); filter: none; } 25% { transform: translateX(-10px); filter: brightness(3); } 75% { transform: translateX(10px); filter: brightness(3); } }
+  .bt-ename { font-size: 0.8rem; letter-spacing: 0.1em; display: flex; align-items: center; gap: 0.6rem; }
+  .bar { display: inline-block; width: 90px; height: 8px; background: #000; border: 1px solid #cfe8ff; vertical-align: middle; }
+  .bar u { display: block; height: 100%; width: 0; background: #00f5ff; text-decoration: none; transition: width 0.15s linear; }
+  .bar u.full { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .bar u.lim { background: #ffb000; }
+  .bt-nums { position: absolute; inset: 0; pointer-events: none; }
+  .bt-num { position: absolute; top: 35%; font-weight: 900; font-size: 2rem; text-shadow: 2px 2px 0 #000; animation: btFloat 1s ease-out forwards; }
+  .bt-num.heal { color: #7dff9a; top: 60%; }
+  .bt-num.hurt { color: #ff6b81; top: 85%; }
+  .bt-num.crit { color: #ffe680; font-size: 3rem; }
+  @keyframes btFloat { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -70px); opacity: 0; } }
+  .bt-bottom { display: grid; grid-template-columns: minmax(150px, 0.9fr) 1.5fr; gap: 0.6rem; }
+  .bt-cmds { padding: 0.3rem; }
+  .bt-cmds button {
+    display: block; width: 100%; min-height: 40px; text-align: left; background: none; border: 0; color: #fff;
+    font: inherit; font-size: clamp(0.65rem, 2vw, 0.85rem); letter-spacing: 0.06em; padding: 0.3rem 0.6rem 0.3rem 1.3rem;
+    cursor: pointer; position: relative; text-shadow: 1px 1px 0 #000;
+  }
+  .bt-cmds button small { opacity: 0.7; }
+  .bt-cmds button:hover:not(:disabled)::before, .bt-cmds button:focus-visible::before { content: '▶'; position: absolute; left: 0.4rem; color: var(--cyan); }
+  .bt-cmds button:hover:not(:disabled) { background: rgba(255,255,255,0.14); }
+  .bt-cmds button:disabled { color: #7f8bb3; cursor: default; }
+  .bt-stat { font-size: clamp(0.65rem, 2vw, 0.85rem); letter-spacing: 0.06em; display: flex; flex-direction: column; justify-content: center; gap: 0.5rem; }
+  .bt-row { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: center; }
+  @media (max-width: 520px) { .bt-bottom { grid-template-columns: 1fr; } .bar { width: 64px; } }
+
   /* Cerveza Cristal event: black cut + hand sliding in */
   .cut {
     position: fixed; inset: 0; background: #000; z-index: 40;
@@ -348,6 +397,7 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
   const CONFIG = {
     lotteryOdds: 1 / 300000000,   // ~1 in 300 million per page load
     shinyOdds:   1 / 4096,        // same as a shiny Pokémon (Gen 6+), rolled only if the lottery misses
+    battleChance:  1 / 400,       // ~0.25% of loads: the rare boss fight (beat it to go back a page)
     cristalChance: 1 / 200,       // ~0.5% of loads: roughly half as likely as any single normal outcome
     // ---- GitHub Pages setup ----
     // basePath: leave '' if this site lives at the root of its domain
@@ -560,6 +610,145 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
       requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('show')));
     };
     img.src = src;
+  }
+
+  /* ===== Rare FF7-style battle: beat the 404 and you're sent back to the previous page ===== */
+  function runBattle() {
+    const E_MAX = 404, P_MAX = 200, MP_MAX = 56;
+    const MOVES = ['Segfault', 'Stack Overflow', 'Null Pointer', 'Redirect Loop', 'Memory Leak'];
+    const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    let eHp, pHp, mp, potions, limit, pAtb, eAtb, runTries = 0, busy = true, over = false, loop;
+    const reset = () => { eHp = E_MAX; pHp = P_MAX; mp = MP_MAX; potions = 3; limit = 0; pAtb = 0; eAtb = 0; };
+    reset();
+    setMsg('ERROR 404', '');
+
+    const el = document.createElement('div');
+    el.className = 'battle';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Battle with a 404 error');
+    el.innerHTML =
+      '<div class="bt-win bt-msg" id="bt-msg" aria-live="polite">A wild 404 appeared!</div>' +
+      '<div class="bt-field"><div class="bt-enemy" id="bt-enemy">404</div>' +
+        '<div class="bt-ename">BROKEN LINK <span class="bar"><u id="bt-ehp"></u></span> <b id="bt-ehpn"></b></div>' +
+        '<div class="bt-nums" id="bt-nums"></div></div>' +
+      '<div class="bt-bottom">' +
+        '<div class="bt-win bt-cmds" id="bt-cmds">' +
+          '<button data-c="attack">Attack</button>' +
+          '<button data-c="magic">Magic: Sudo <small>14 MP</small></button>' +
+          '<button data-c="item">Item: Potion <small id="bt-pot"></small></button>' +
+          '<button data-c="limit" id="bt-limit" hidden>★ LIMIT BREAK</button>' +
+          '<button data-c="run">Run</button></div>' +
+        '<div class="bt-win bt-stat">' +
+          '<div class="bt-row"><span>VISITOR</span><span>HP <b id="bt-hp"></b>/' + P_MAX + '</span><span>MP <b id="bt-mp"></b>/' + MP_MAX + '</span></div>' +
+          '<div class="bt-row"><span>ATB <span class="bar"><u id="bt-atb"></u></span></span><span>LIMIT <span class="bar"><u class="lim" id="bt-lim"></u></span></span></div>' +
+        '</div></div>';
+
+    const q = id => el.querySelector('#' + id);
+    const say = t => { q('bt-msg').textContent = t; };
+    const pop = (text, cls) => {
+      const n = document.createElement('span');
+      n.className = 'bt-num ' + (cls || '');
+      n.textContent = text;
+      n.style.left = (50 + Math.random() * 30 - 15) + '%';
+      q('bt-nums').appendChild(n);
+      setTimeout(() => n.remove(), 1000);
+    };
+    const update = () => {
+      q('bt-ehp').style.width = Math.max(0, eHp / E_MAX * 100) + '%';
+      q('bt-ehpn').textContent = Math.max(0, eHp);
+      q('bt-hp').textContent = Math.max(0, pHp);
+      q('bt-mp').textContent = mp;
+      q('bt-atb').style.width = pAtb + '%';
+      q('bt-atb').classList.toggle('full', pAtb >= 100);
+      q('bt-lim').style.width = limit + '%';
+      q('bt-limit').hidden = limit < 100;
+      q('bt-pot').textContent = '×' + potions;
+      const ready = pAtb >= 100 && !busy && !over;
+      el.querySelectorAll('.bt-cmds button').forEach(b => { b.disabled = !ready; });
+    };
+
+    const leave = () => {                       // victory: back to the previous page
+      clearInterval(loop);
+      if (history.length > 1) history.back();
+      else if (!isLocal) location.href = CONFIG.basePath + '/';
+      else { el.remove(); runNormal(); }        // local testing: nowhere to go back to
+    };
+    const flee = () => { clearInterval(loop); el.remove(); runNormal(); };
+    const win = () => {
+      over = true; update();
+      q('bt-enemy').classList.add('dead');
+      say('VICTORY! Obtained 0 gil. Sending you back to the previous page...');
+      setTimeout(leave, reduce ? 1800 : 3200);
+    };
+    const lose = () => {
+      over = true; update();
+      say('GAME OVER... The 404 wins this round.');
+      setTimeout(() => { reset(); over = false; busy = false; say('Continue? Yes. Fight again!'); update(); }, 2600);
+    };
+    const hitEnemy = (dmg, cls) => {
+      eHp -= dmg; pop(dmg, cls);
+      const en = q('bt-enemy');
+      en.classList.remove('hit'); void en.offsetWidth; en.classList.add('hit');
+      if (eHp <= 0) win();
+    };
+    const enemyAttack = () => {
+      busy = true;
+      const dmg = rnd(14, 26);
+      say('BROKEN LINK uses ' + MOVES[rnd(0, MOVES.length - 1)] + '!');
+      pHp -= dmg; limit = Math.min(100, limit + dmg * 1.6); pop(dmg, 'hurt');
+      el.classList.remove('shake'); void el.offsetWidth; if (!reduce) el.classList.add('shake');
+      if (pHp <= 0) { pHp = 0; lose(); } else setTimeout(() => { busy = false; update(); }, 700);
+      update();
+    };
+    const act = cmd => {
+      if (busy || over || pAtb < 100) return;
+      if (cmd === 'magic' && mp < 14) { say('Not enough MP!'); return; }
+      if (cmd === 'item' && potions <= 0) { say('No potions left!'); return; }
+      if (cmd === 'limit' && limit < 100) return;
+      pAtb = 0; busy = true;
+      if (cmd === 'attack') { say('Visitor attacks!'); hitEnemy(rnd(45, 75)); }
+      else if (cmd === 'magic') { mp -= 14; say('Visitor casts SUDO!'); hitEnemy(rnd(120, 160)); }
+      else if (cmd === 'item') { potions--; pHp = Math.min(P_MAX, pHp + 60); say('Visitor uses a Potion.'); pop('+60', 'heal'); }
+      else if (cmd === 'limit') { limit = 0; say('LIMIT BREAK! CTRL+ALT+DEL!'); hitEnemy(rnd(260, 300), 'crit'); }
+      else if (cmd === 'run') {
+        runTries++;
+        if (runTries < 3) say(runTries === 1 ? "Can't escape!" : 'Still can\'t escape!');
+        else { say('Got away safely!'); over = true; setTimeout(flee, 900); }
+      }
+      update();
+      if (!over) setTimeout(() => { busy = false; update(); }, 800);
+    };
+
+    el.querySelector('#bt-cmds').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) act(b.dataset.c);
+    });
+    document.addEventListener('keydown', e => {
+      const c = { 1: 'attack', 2: 'magic', 3: 'item', 4: 'run', l: 'limit' }[e.key];
+      if (c && el.isConnected) act(c);
+    });
+
+    const open = () => {
+      document.body.appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('open')));
+      update();
+      setTimeout(() => {
+        busy = false; say('Your move, Visitor.'); update();
+        loop = setInterval(() => {              // ATB: both sides charge over time
+          if (busy || over) return;
+          pAtb = Math.min(100, pAtb + 50 / 22);
+          eAtb += 50 / 34;
+          if (eAtb >= 100) { eAtb = 0; enemyAttack(); }
+          update();
+        }, 50);
+      }, reduce ? 0 : 1100);
+    };
+
+    if (reduce) open();
+    else {
+      document.querySelector('.container').classList.add('quake');   // the page rumbles, then the fight starts
+      setTimeout(open, 1700);
+    }
   }
 
   /* ===== Cerveza Cristal: normal 404 -> cut to black -> hand presents a bottle ===== */
@@ -777,13 +966,15 @@ THIS IS NOT THE WEBPAGE YOU ARE LOOKING FOR.</p>
   }
 
   /* =====================  PICK AN OUTCOME  ===================== */
-  // Testing: append ?e404=d20 | eva | cristal | shiny | lottery | normal | message number to the URL
+  // Testing: append ?e404=d20 | eva | battle | cristal | shiny | lottery | normal | message number to the URL
   const force = new URLSearchParams(location.search).get('e404');
 
   if (force === 'lottery' || (!force && Math.random() < CONFIG.lotteryOdds)) {
     runLottery();
   } else if (force === 'shiny' || (!force && Math.random() < CONFIG.shinyOdds)) {
     runShiny();
+  } else if (force === 'battle' || (!force && Math.random() < CONFIG.battleChance)) {
+    runBattle();
   } else if (force === 'cristal' || (!force && Math.random() < CONFIG.cristalChance)) {
     runCristal();
   } else if (force === 'd20') {
